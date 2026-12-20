@@ -1,0 +1,25 @@
+DISPUTEFLOW PERIODIC RECONCILIATION PATCH
+
+Extract this ZIP directly into the ROOT of your existing backend repository (the folder containing pom.xml).
+Allow it to overwrite matching files.
+
+Replaced:
+- src/main/java/com/upi/disputeengine/transaction/repository/TransactionRepository.java
+- src/main/java/com/upi/disputeengine/dispute/entity/DisputeCase.java
+- src/main/java/com/upi/disputeengine/dispute/service/DisputeDetectionService.java
+- src/main/java/com/upi/disputeengine/complaint/service/ComplaintService.java
+- src/main/java/com/upi/disputeengine/dispute/controller/DisputeController.java
+
+Added:
+- src/main/java/com/upi/disputeengine/reconciliation/service/ReconciliationScheduler.java
+
+Your DisputeEngineApplication already has @EnableScheduling. Do not change it.
+
+Schedule defaults:
+- Initial scan: 15 seconds after application startup.
+- Next scan: 60 seconds after the previous scan completes.
+- Optional overrides:
+  app.reconciliation.initial-delay-ms=15000
+  app.reconciliation.fixed-delay-ms=60000
+
+No application.properties or secrets are included.

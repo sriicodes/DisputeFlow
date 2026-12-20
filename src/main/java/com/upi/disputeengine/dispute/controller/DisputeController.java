@@ -37,7 +37,7 @@ public class DisputeController {
             @PathVariable String transactionId) {
 
         return disputeDetectionService
-                .detectAndCreateCase(transactionId)
+                .detectAndCreateCase(transactionId, "MANUAL_DETECTION")
                 .<ResponseEntity<?>>map(ResponseEntity::ok)
                 .orElseGet(() ->
                         ResponseEntity.status(HttpStatus.NOT_FOUND)

@@ -1,4 +1,3 @@
-
 package com.upi.disputeengine.dispute.entity;
 
 import com.upi.disputeengine.transaction.entity.Transaction;
@@ -33,6 +32,10 @@ public class DisputeCase {
 
     @Column(nullable = false)
     private LocalDateTime createdAt;
+
+    // Nullable for backward compatibility with existing database rows.
+    @Column(name = "detection_source")
+    private String detectionSource;
 
     public DisputeCase() {
     }
@@ -87,5 +90,13 @@ public class DisputeCase {
 
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public String getDetectionSource() {
+        return detectionSource;
+    }
+
+    public void setDetectionSource(String detectionSource) {
+        this.detectionSource = detectionSource;
     }
 }

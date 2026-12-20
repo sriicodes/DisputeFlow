@@ -106,7 +106,8 @@ public class ComplaintService {
 
         Optional<DisputeCase> disputeOptional =
                 disputeDetectionService.detectAndCreateCase(
-                        transaction.getTransactionId()
+                        transaction.getTransactionId(),
+                        "CUSTOMER_COMPLAINT"
                 );
 
         if (disputeOptional.isEmpty()) {

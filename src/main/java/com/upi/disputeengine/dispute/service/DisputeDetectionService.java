@@ -38,6 +38,12 @@ public class DisputeDetectionService {
 
     @Transactional
     public Optional<DisputeCase> detectAndCreateCase(String transactionId) {
+        return detectAndCreateCase(transactionId, "MANUAL_DETECTION");
+    }
+
+    @Transactional
+    public Optional<DisputeCase> detectAndCreateCase(
+            String transactionId, String detectionSource) {
         Transaction transaction = transactionRepository.findByTransactionId(transactionId)
                 .orElse(null);
         if (transaction == null) {
@@ -86,6 +92,7 @@ public class DisputeDetectionService {
                 + "and beneficiary non-credit. Officer verification is still required.");
         disputeCase.setStatus(DisputeCaseStatus.OPEN);
         disputeCase.setCreatedAt(LocalDateTime.now());
+        disputeCase.setDetectionSource(detectionSource);
 
         DisputeCase saved = disputeCaseRepository.saveAndFlush(disputeCase);
         deadlineService.createDeadline(saved);
