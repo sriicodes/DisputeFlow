@@ -20,6 +20,7 @@ public class RagVectorStoreConfig {
         return PgVectorStore.builder(ragJdbcTemplate, embeddingModel)
                 .initializeSchema(true)
                 .vectorTableName("rbi_policy_vectors")
+                .indexType(PgVectorStore.PgIndexType.NONE)
                 .build();
     }
 }
