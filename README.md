@@ -4,7 +4,7 @@ DisputeFlow is an AI-assisted UPI dispute management platform that proactively d
 
 <p align="left">
   <a href="https://frontend-one-sigma-72.vercel.app/">Live Application</a> ·
-  <a href="https://dispute-engine.onrender.com/actuator/health">Backend Health</a> ·
+  <a href="https://dispute-engine.onrender.com/actuator/health">Backend Health</a>
   </p>
 
 > **Project scope:** This is an academic and portfolio prototype. It uses simulated transaction and bank records; it does not connect to real UPI or banking infrastructure, initiate refunds, or process real customer financial data. AI-generated outputs support human review and do not make final financial or regulatory decisions.
