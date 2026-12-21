@@ -1,86 +1,136 @@
 # DisputeFlow — UPI Dispute Triage & Proactive Detection Engine
 
-DisputeFlow is an AI-assisted UPI dispute management system that proactively detects transaction mismatches, analyzes customer complaints, retrieves relevant RBI policy information, and supports human-reviewed dispute resolution.
+DisputeFlow is an AI-assisted UPI dispute management platform that proactively detects simulated payment mismatches, processes customer complaints in natural language, retrieves relevant RBI policy passages, and supports human-reviewed dispute resolution.
 
-**Live Demo:** https://frontend-one-sigma-72.vercel.app/
+<p align="left">
+  <a href="https://frontend-one-sigma-72.vercel.app/">Live Application</a> ·
+  <a href="https://dispute-engine.onrender.com/actuator/health">Backend Health</a> ·
+  <a href="https://github.com/sriicodes/DisputeFlow">GitHub Repository</a>
+</p>
 
-**Backend API:** https://dispute-engine.onrender.com
-
-**GitHub:** https://github.com/sriicodes/dispute-engine
+> **Project scope:** This is an academic and portfolio prototype. It uses simulated transaction and bank records; it does not connect to real UPI or banking infrastructure, initiate refunds, or process real customer financial data. AI-generated outputs support human review and do not make final financial or regulatory decisions.
 
 ---
 
+## Overview
+
+Payment disputes can require information to be compared across multiple records and policy documents. DisputeFlow demonstrates how deterministic backend rules and AI-assisted information extraction can work together in a reviewable workflow.
+
+The system has two primary entry points:
+
+- **Proactive detection:** periodically reconciles simulated payer and receiver bank records to identify debit-without-credit mismatches.
+- **Manual complaint intake:** accepts complaints in English, Hindi, or Hinglish and uses an LLM to extract relevant transaction details for validation.
+
+Both paths feed into dispute tracking, policy retrieval, resolution assistance, and human review.
+
 ## Key Features
 
-- **Proactive Transaction Monitoring:** Periodically scans simulated transactions to identify payment inconsistencies.
-- **Automated Reconciliation:** Compares the latest payer and receiver bank records to detect debit-without-credit scenarios.
-- **Automated Dispute Detection:** Creates dispute cases when qualifying transaction mismatches are detected, preventing duplicate cases.
-- **Manual Complaint Intake:** Accepts customer complaints independently of automated detection.
-- **AI Complaint Analysis:** Analyzes complaints written in English, Hindi, or Hinglish and extracts relevant transaction details.
-- **RBI Policy Retrieval:** Retrieves relevant policy passages using Retrieval-Augmented Generation (RAG).
-- **AI-Assisted Resolution:** Supports generation of policy-informed resolution proposals.
-- **Human-in-the-Loop Review:** Allows officers to review, approve, or reject proposed actions.
-- **Deadline Management:** Tracks dispute deadlines and supports escalation of overdue cases.
-- **Manual Verification:** Routes unmatched transactions and suspicious complaints for manual review.
+- **Scheduled transaction reconciliation** — scans simulated transactions periodically (60-second default interval).
+- **Payer/receiver record comparison** — compares the latest unambiguous bank records using the bank event timestamp, rather than the time a record arrived in the application.
+- **Dispute detection** — identifies qualifying debit-without-credit mismatches and creates a dispute case.
+- **Duplicate protection** — checks for existing cases and relies on database uniqueness constraints to prevent multiple dispute cases for the same transaction.
+- **Natural-language complaint intake** — accepts English, Hindi, and Hinglish complaints.
+- **AI complaint extraction** — extracts transaction details and issue information from complaint text.
+- **RBI policy RAG** — retrieves relevant passages from ingested RBI policy material using embeddings and pgvector.
+- **AI-assisted resolution proposals** — uses retrieved policy context to support resolution suggestions.
+- **Human-in-the-loop review** — supports officer review and approval/rejection of proposed actions.
+- **Deadline tracking and escalation** — tracks dispute deadlines and escalates overdue cases according to workflow status.
+- **Manual verification** — supports review when transaction evidence is incomplete or ambiguous.
 
 ## Architecture
 
-DisputeFlow supports two entry points that feed into the dispute management workflow:
+```text
+                         ┌────────────────────────┐
+                         │     React Frontend     │
+                         │       TypeScript       │
+                         └───────────┬────────────┘
+                                     │ REST API
+                         ┌───────────▼────────────┐
+                         │   Spring Boot Backend │
+                         └───────────┬────────────┘
+                                     │
+                ┌────────────────────┴────────────────────┐
+                │                                         │
+       ┌────────▼────────┐                      ┌─────────▼────────┐
+       │ Proactive       │                      │ Complaint Intake │
+       │ Reconciliation  │                      │ + AI Extraction  │
+       └────────┬────────┘                      └─────────┬────────┘
+                │                                         │
+                └────────────────────┬────────────────────┘
+                                     │
+                         ┌───────────▼────────────┐
+                         │ Dispute Detection and  │
+                         │ Case Management        │
+                         └───────────┬────────────┘
+                                     │
+                  ┌──────────────────┴──────────────────┐
+                  │                                     │
+         ┌────────▼────────┐                  ┌─────────▼────────┐
+         │ RBI Policy RAG  │                  │ Deadline Tracking│
+         │ Gemini +        │                  │ and Escalation   │
+         │ pgvector        │                  └──────────────────┘
+         └────────┬────────┘
+                  │
+         ┌────────▼────────┐
+         │ AI-assisted     │
+         │ Proposal        │
+         └────────┬────────┘
+                  │
+         ┌────────▼────────┐
+         │ Human Review    │
+         └─────────────────┘
+```
 
-1. Automated reconciliation periodically scans existing transaction records.
-2. Manual complaint intake processes customer-submitted complaints.
+## Core Workflows
 
-Both paths use transaction validation and dispute detection where applicable, followed by case tracking and human review.
+### 1. Proactive dispute detection
+
+1. A scheduled job scans stored simulated transactions.
+2. The backend retrieves payer and receiver bank records for each transaction.
+3. It selects the latest unambiguous record for each record type using `eventTime`.
+4. It checks whether the payer was debited and the receiver was not credited, with amounts matching the transaction.
+5. If the conditions are met and no dispute already exists, a dispute case is created.
+6. A deadline is created and tracked for the case.
+
+`eventTime` represents when the bank event occurred; `recordedAt` represents when DisputeFlow received the record. Keeping these timestamps separate prevents a late-arriving older record from incorrectly overriding a newer bank event.
+
+### 2. Manual complaint processing
+
+1. A complaint is submitted in natural language.
+2. Gemini extracts relevant details such as transaction information and the reported issue.
+3. The application validates the extracted information against simulated transaction records.
+4. Ambiguous or unmatched complaints can be sent for manual verification.
+5. Qualifying complaints can enter the dispute workflow.
+
+### 3. Policy retrieval and resolution assistance
+
+1. RBI policy material is ingested and split into retrievable chunks.
+2. Text embeddings are stored in PostgreSQL using pgvector.
+3. A question is used to retrieve relevant policy passages.
+4. Retrieved context is supplied to the AI model to generate a policy-informed response or resolution proposal.
+5. A human reviewer remains responsible for reviewing and deciding on proposed actions.
 
 ## Tech Stack
 
 | Layer | Technologies |
 |---|---|
-| Frontend | React, TypeScript, Vite |
-| Backend | Java 21, Spring Boot 4 |
-| AI | Google Gemini API, Spring AI |
-| Database | PostgreSQL, Supabase |
+| Frontend | React, TypeScript, Vite, React Router, React Markdown, Lucide React |
+| Backend | Java 21, Spring Boot 4, Spring Data JPA, REST APIs |
+| AI / LLM | Google Gemini API, Spring AI |
+| Relational Database | PostgreSQL, Supabase |
 | Vector Search | pgvector |
-| API | REST APIs |
-| Testing | JUnit, Maven |
+| Testing | JUnit, Spring Boot Test, Mockito, Maven |
 | Load Testing | k6 |
-| Deployment | Vercel, Render |
+| Deployment | Vercel, Render, Supabase |
 | Version Control | Git, GitHub |
-
-## Application Workflow
-
-### 1. Proactive Detection
-
-1. A scheduled reconciliation job runs every 60 seconds by default.
-2. It scans stored simulated transaction records.
-3. The system compares the latest payer and receiver bank records.
-4. Debit-without-credit mismatches are automatically identified.
-5. A dispute case is created with a unique case reference and resolution deadline.
-6. Existing cases are skipped to prevent duplicate creation.
-
-### 2. Manual Complaint Processing
-
-1. A customer submits a complaint in natural language.
-2. AI extracts transaction details and identifies the issue category.
-3. The system validates the transaction against simulated records.
-4. Unmatched or suspicious complaints can be routed for manual verification.
-5. Qualifying disputes enter the dispute management workflow.
-
-### 3. Shared Resolution Workflow
-
-1. Relevant RBI policy passages are retrieved through the RAG pipeline.
-2. The system supports AI-assisted resolution proposal generation.
-3. An officer reviews and approves or rejects the proposed action.
-4. Resolution evidence is recorded.
-5. A case can be marked resolved after the required workflow is completed.
 
 ## Performance Testing
 
-Load testing was performed against the deployed transaction API using k6.
+Load testing was performed with k6 against the deployed transaction API.
 
-**25 Virtual Users — 2-minute test**
+**25 virtual users · 2-minute test**
 
-| Metric | Measured Result |
+| Metric | Measured result |
 |---|---:|
 | Maximum virtual users | 25 |
 | Total HTTP requests | 1,679 |
@@ -89,9 +139,7 @@ Load testing was performed against the deployed transaction API using k6.
 | P95 response time | 943.81 ms |
 | HTTP request failure rate | 0% |
 
-Additional tests at 5 and 10 virtual users also recorded 0% HTTP request failures.
-
-*These results represent the tested read-only transactions endpoint and the specific deployment environment, not a guarantee of production capacity.*
+Additional tests at 5 and 10 virtual users also recorded 0% HTTP request failures. These figures describe the tested read-only transactions endpoint in the specific deployment environment; they are not a production-capacity guarantee.
 
 ## Local Setup
 
@@ -99,19 +147,19 @@ Additional tests at 5 and 10 virtual users also recorded 0% HTTP request failure
 
 - Java 21
 - Node.js and npm
-- PostgreSQL with pgvector
+- PostgreSQL with the pgvector extension
 - Google Gemini API key
 
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/sriicodes/dispute-engine.git
-cd dispute-engine
+git clone https://github.com/sriicodes/DisputeFlow.git
+cd DisputeFlow
 ```
 
 ### 2. Configure backend environment variables
 
-Configure the following environment variables:
+Set the following environment variables in your local environment. Do not commit credentials or `.env` files.
 
 ```env
 DB_URL=your_main_database_jdbc_url
@@ -125,6 +173,8 @@ RAG_DB_PASSWORD=your_rag_database_password
 GEMINI_API_KEY=your_gemini_api_key
 ```
 
+The main application database and RAG vector database are configured separately.
+
 ### 3. Run the backend
 
 On Windows PowerShell:
@@ -133,7 +183,7 @@ On Windows PowerShell:
 .\mvnw.cmd spring-boot:run
 ```
 
-Backend runs locally on port `8081` with the configured application settings.
+The backend uses port `8081` by default, unless overridden by configuration.
 
 ### 4. Run the frontend
 
@@ -143,7 +193,7 @@ npm install
 npm run dev
 ```
 
-Frontend runs locally at:
+The Vite development server runs at:
 
 ```text
 http://localhost:5173
@@ -155,17 +205,34 @@ http://localhost:5173
 |---|---|
 | Frontend | Vercel |
 | Backend | Render |
-| Main Database | Supabase |
-| RAG Database | Supabase |
+| Main application database | Supabase PostgreSQL |
+| RAG vector database | Supabase PostgreSQL + pgvector |
 
-The frontend uses a Vercel rewrite to route `/api/*` requests to the deployed Spring Boot backend.
+The frontend uses a Vercel rewrite to forward `/api/*` requests to the deployed Spring Boot backend.
 
-## Project Scope
+- **Frontend:** https://frontend-one-sigma-72.vercel.app/
+- **Backend:** https://dispute-engine.onrender.com/
+- **Health endpoint:** https://dispute-engine.onrender.com/actuator/health
 
-DisputeFlow is an academic and portfolio prototype using simulated UPI transaction and bank records. It does not connect to real banking infrastructure, initiate actual refunds, or process real customer financial data.
+## Testing
 
-AI-generated outputs are intended to assist human reviewers, not replace financial or regulatory decision-making.
+Run the backend test suite:
+
+```powershell
+.\mvnw.cmd clean test
+```
+
+The tests include dispute detection behaviour and deadline escalation logic. In particular, the delayed-record test checks that detection uses bank event time rather than record arrival time.
+
+## Limitations and Future Scope
+
+- Uses simulated transaction and bank records; no live bank integrations are present.
+- Does not execute refunds, reversals, or other financial transactions.
+- AI extraction and generated proposals can be incorrect and require human review.
+- The prototype is not an authenticated production banking system and should not be used with real customer or financial data.
+- Production use would require stronger identity and access controls, auditability, operational monitoring, security review, and integration with authorized banking systems.
 
 ---
 
-**Built with Java, Spring Boot, React, PostgreSQL, and AI-powered retrieval.**
+**DisputeFlow** — combining deterministic transaction reconciliation with AI-assisted complaint triage and policy retrieval.
+
