@@ -27,7 +27,6 @@ public class DemoDataInitializer {
 
             LocalDateTime now = LocalDateTime.now();
 
-            // Transaction 1: payer debited, receiver not credited
             Transaction mismatch = new Transaction();
             mismatch.setTransactionId("UPI-DEMO-001");
             mismatch.setPayerAccount("DEMO-PAYER-001");
@@ -42,9 +41,9 @@ public class DemoDataInitializer {
                     "DEMO-PAYER-BANK", "PAYER", "DEBITED", now);
 
             saveRecord(bankRecordRepository, mismatch,
-                    "DEMO-RECEIVER-BANK", "RECEIVER", "NOT_CREDITED", now);
+                    "DEMO-RECEIVER-BANK", "RECEIVER",
+                    "NOT_CREDITED", now);
 
-            // Transaction 2: successful payment, no dispute expected
             Transaction successful = new Transaction();
             successful.setTransactionId("UPI-DEMO-002");
             successful.setPayerAccount("DEMO-PAYER-002");
@@ -59,7 +58,8 @@ public class DemoDataInitializer {
                     "DEMO-PAYER-BANK", "PAYER", "DEBITED", now);
 
             saveRecord(bankRecordRepository, successful,
-                    "DEMO-RECEIVER-BANK", "RECEIVER", "CREDITED", now);
+                    "DEMO-RECEIVER-BANK", "RECEIVER",
+                    "CREDITED", now);
 
             System.out.println("DisputeFlow demo transactions seeded.");
         };
@@ -71,7 +71,7 @@ public class DemoDataInitializer {
             String bankName,
             String recordType,
             String status,
-            LocalDateTime recordedAt) {
+            LocalDateTime eventTime) {
 
         BankRecord record = new BankRecord();
         record.setTransaction(transaction);
@@ -79,7 +79,8 @@ public class DemoDataInitializer {
         record.setRecordType(recordType);
         record.setReportedStatus(status);
         record.setReportedAmount(transaction.getAmount());
-        record.setRecordedAt(recordedAt);
+        record.setEventTime(eventTime);
+        record.setRecordedAt(LocalDateTime.now());
 
         repository.save(record);
     }

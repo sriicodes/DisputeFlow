@@ -1,8 +1,8 @@
+
 package com.upi.disputeengine.dispute.service;
 
 import com.upi.disputeengine.bankrecord.entity.BankRecord;
 import com.upi.disputeengine.bankrecord.repository.BankRecordRepository;
-import com.upi.disputeengine.common.exception.ConflictException;
 import com.upi.disputeengine.deadline.service.DeadlineService;
 import com.upi.disputeengine.dispute.entity.DisputeCase;
 import com.upi.disputeengine.dispute.entity.DisputeCaseStatus;
@@ -44,14 +44,18 @@ public class DisputeDetectionService {
     @Transactional
     public Optional<DisputeCase> detectAndCreateCase(
             String transactionId, String detectionSource) {
-        Transaction transaction = transactionRepository.findByTransactionId(transactionId)
+
+        Transaction transaction = transactionRepository
+                .findByTransactionId(transactionId)
                 .orElse(null);
+
         if (transaction == null) {
             return Optional.empty();
         }
 
         Optional<DisputeCase> existing = disputeCaseRepository
                 .findByTransaction_TransactionId(transactionId);
+
         if (existing.isPresent()) {
             return existing;
         }
@@ -59,10 +63,11 @@ public class DisputeDetectionService {
         List<BankRecord> records = bankRecordRepository
                 .findByTransaction_TransactionId(transactionId);
 
-        // Use the latest record for each bank-side record type. A later
-        // REVERSED/CREDITED record overrides an earlier DEBITED/NOT_CREDITED.
-        Optional<BankRecord> payerLatest = latestUnambiguous(records, "PAYER");
-        Optional<BankRecord> receiverLatest = latestUnambiguous(records, "RECEIVER");
+        Optional<BankRecord> payerLatest =
+                latestUnambiguous(records, "PAYER");
+
+        Optional<BankRecord> receiverLatest =
+                latestUnambiguous(records, "RECEIVER");
 
         if (payerLatest.isEmpty() || receiverLatest.isEmpty()) {
             return Optional.empty();
@@ -71,13 +76,17 @@ public class DisputeDetectionService {
         BankRecord payer = payerLatest.get();
         BankRecord receiver = receiverLatest.get();
 
-        boolean payerDebited = "DEBITED".equals(payer.getReportedStatus())
+        boolean payerDebited =
+                "DEBITED".equals(payer.getReportedStatus())
                 && payer.getReportedAmount() != null
-                && transaction.getAmount().compareTo(payer.getReportedAmount()) == 0;
+                && transaction.getAmount()
+                .compareTo(payer.getReportedAmount()) == 0;
 
-        boolean receiverNotCredited = "NOT_CREDITED".equals(receiver.getReportedStatus())
+        boolean receiverNotCredited =
+                "NOT_CREDITED".equals(receiver.getReportedStatus())
                 && receiver.getReportedAmount() != null
-                && transaction.getAmount().compareTo(receiver.getReportedAmount()) == 0;
+                && transaction.getAmount()
+                .compareTo(receiver.getReportedAmount()) == 0;
 
         if (!payerDebited || !receiverNotCredited) {
             return Optional.empty();
@@ -94,15 +103,20 @@ public class DisputeDetectionService {
         disputeCase.setCreatedAt(LocalDateTime.now());
         disputeCase.setDetectionSource(detectionSource);
 
-        DisputeCase saved = disputeCaseRepository.saveAndFlush(disputeCase);
+        DisputeCase saved =
+                disputeCaseRepository.saveAndFlush(disputeCase);
+
         deadlineService.createDeadline(saved);
+
         return Optional.of(saved);
     }
 
-    private Optional<BankRecord> latestUnambiguous(List<BankRecord> records, String type) {
+    private Optional<BankRecord> latestUnambiguous(
+            List<BankRecord> records, String type) {
+
         List<BankRecord> typed = records.stream()
                 .filter(r -> type.equalsIgnoreCase(r.getRecordType()))
-                .filter(r -> r.getRecordedAt() != null)
+                .filter(r -> r.getEventTime() != null)
                 .toList();
 
         if (typed.isEmpty()) {
@@ -110,28 +124,31 @@ public class DisputeDetectionService {
         }
 
         LocalDateTime latestTime = typed.stream()
-                .map(BankRecord::getRecordedAt)
+                .map(BankRecord::getEventTime)
                 .max(Comparator.naturalOrder())
                 .orElseThrow();
 
         List<BankRecord> latest = typed.stream()
-                .filter(r -> r.getRecordedAt().equals(latestTime))
+                .filter(r -> r.getEventTime().equals(latestTime))
                 .toList();
 
-        // Equal-time conflicting statuses are ambiguous; don't create a case.
         long distinctStatuses = latest.stream()
                 .map(BankRecord::getReportedStatus)
                 .distinct()
                 .count();
+
         if (distinctStatuses != 1) {
             return Optional.empty();
         }
 
-        // If multiple latest rows agree, require matching amounts too.
         long distinctAmounts = latest.stream()
-                .map(r -> r.getReportedAmount() == null ? "null" : r.getReportedAmount().stripTrailingZeros().toPlainString())
+                .map(r -> r.getReportedAmount() == null
+                        ? "null"
+                        : r.getReportedAmount()
+                        .stripTrailingZeros().toPlainString())
                 .distinct()
                 .count();
+
         if (distinctAmounts != 1) {
             return Optional.empty();
         }

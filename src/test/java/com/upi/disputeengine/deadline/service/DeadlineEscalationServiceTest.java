@@ -106,6 +106,25 @@ class DeadlineEscalationServiceTest {
         verify(deadline).setEscalated(true);
     }
 
+
+    @Test
+    void shouldEscalateOverdueResolutionPendingCase() {
+        Deadline deadline =
+                createOverdueDeadline(DisputeCaseStatus.RESOLUTION_PENDING);
+
+        returnOverdueDeadline(deadline);
+
+        int result = escalationService.escalateOverdueDeadlines();
+
+        assertEquals(1, result);
+        verify(disputeCaseService).updateStatus(
+                "CASE-TEST001",
+                DisputeCaseStatus.ESCALATED
+        );
+        verify(deadline).setEscalated(true);
+        verify(deadlineRepository).save(deadline);
+    }
+
     @Test
     void shouldNotEscalateResolvedCase() {
         Deadline deadline =

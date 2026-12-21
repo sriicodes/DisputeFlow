@@ -34,6 +34,9 @@ public class BankRecord {
     @Column(nullable = false)
     private LocalDateTime recordedAt;
 
+    @Column
+    private LocalDateTime eventTime;
+
     public BankRecord() {
     }
 
@@ -87,5 +90,13 @@ public class BankRecord {
 
     public void setRecordedAt(LocalDateTime recordedAt) {
         this.recordedAt = recordedAt;
+    }
+
+    public LocalDateTime getEventTime() {
+        return eventTime;
+    }
+
+    public void setEventTime(LocalDateTime eventTime) {
+        this.eventTime = eventTime;
     }
 }

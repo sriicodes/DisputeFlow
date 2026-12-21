@@ -44,7 +44,8 @@ public class DeadlineEscalationService {
 
             if (currentStatus == DisputeCaseStatus.OPEN
                     || currentStatus == DisputeCaseStatus.INVESTIGATING
-                    || currentStatus == DisputeCaseStatus.ACTION_PROPOSED) {
+                    || currentStatus == DisputeCaseStatus.ACTION_PROPOSED
+                    || currentStatus == DisputeCaseStatus.RESOLUTION_PENDING) {
 
                 disputeCaseService.updateStatus(
                         disputeCase.getCaseReference(),

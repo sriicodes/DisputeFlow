@@ -1,3 +1,4 @@
+
 package com.upi.disputeengine.bankrecord.service;
 
 import com.upi.disputeengine.bankrecord.entity.BankRecord;
@@ -27,50 +28,80 @@ public class BankRecordService {
     }
 
     @Transactional
-    public BankRecord createBankRecord(String transactionId, BankRecord bankRecord) {
-        Transaction transaction = transactionRepository.findByTransactionId(transactionId)
+    public BankRecord createBankRecord(
+            String transactionId, BankRecord bankRecord) {
+
+        Transaction transaction = transactionRepository
+                .findByTransactionId(transactionId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Transaction not found: " + transactionId));
 
-        if (bankRecord.getBankName() == null || bankRecord.getBankName().isBlank()) {
+        if (bankRecord.getBankName() == null
+                || bankRecord.getBankName().isBlank()) {
             throw new IllegalArgumentException("Bank name is required.");
         }
+
         if (bankRecord.getReportedAmount() == null
-                || bankRecord.getReportedAmount().compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException("Reported amount must be greater than zero.");
+                || bankRecord.getReportedAmount()
+                .compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException(
+                    "Reported amount must be greater than zero.");
         }
 
         String type = normalize(bankRecord.getRecordType());
         String status = normalize(bankRecord.getReportedStatus());
 
         boolean valid = switch (type) {
-            case "PAYER" -> List.of("DEBITED", "NOT_DEBITED", "REVERSED").contains(status);
-            case "RECEIVER" -> List.of("CREDITED", "NOT_CREDITED").contains(status);
+            case "PAYER" ->
+                    List.of("DEBITED", "NOT_DEBITED", "REVERSED")
+                            .contains(status);
+            case "RECEIVER" ->
+                    List.of("CREDITED", "NOT_CREDITED")
+                            .contains(status);
             default -> false;
         };
+
         if (!valid) {
             throw new IllegalArgumentException(
-                    "Unsupported bank record type/status combination: " + type + "/" + status);
+                    "Unsupported bank record type/status combination: "
+                            + type + "/" + status);
+        }
+
+        LocalDateTime eventTime = bankRecord.getEventTime();
+
+        if (eventTime == null) {
+            throw new IllegalArgumentException(
+                    "Bank event time is required.");
+        }
+
+        if (eventTime.isAfter(LocalDateTime.now())) {
+            throw new IllegalArgumentException(
+                    "Bank event time cannot be in the future.");
         }
 
         bankRecord.setTransaction(transaction);
         bankRecord.setRecordType(type);
         bankRecord.setReportedStatus(status);
         bankRecord.setBankName(bankRecord.getBankName().trim());
+        bankRecord.setEventTime(eventTime);
         bankRecord.setRecordedAt(LocalDateTime.now());
 
         return bankRecordRepository.save(bankRecord);
     }
 
     @Transactional(readOnly = true)
-    public List<BankRecord> getRecordsByTransaction(String transactionId) {
-        return bankRecordRepository.findByTransaction_TransactionId(transactionId);
+    public List<BankRecord> getRecordsByTransaction(
+            String transactionId) {
+        return bankRecordRepository
+                .findByTransaction_TransactionId(transactionId);
     }
 
     private String normalize(String value) {
         if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException("Bank record type and status are required.");
+            throw new IllegalArgumentException(
+                    "Bank record type and status are required.");
         }
+
         return value.trim().toUpperCase(Locale.ROOT);
     }
 }
